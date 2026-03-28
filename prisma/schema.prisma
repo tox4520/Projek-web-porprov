@@ -1,0 +1,219 @@
+// Porprov V Maluku Utara 2026 Database Schema - Sesi 2
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// User Model - Admin and Kabupaten/Kota
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      String   @default("KABUPATEN") // "ADMIN" or "KABUPATEN"
+  password  String
+  kabupaten String?  // Nama kabupaten/kota
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  atlets         Atlet[]
+  caborKabupatens CaborKabupaten[]
+  officials      Official[]
+  pembayarans     Pembayaran[]
+}
+
+// Settings Model - System configuration
+model Settings {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  category  String?  // "theme", "logo", "juklak", "menu", etc
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// Cabor Model - Cabang Olahraga
+model Cabor {
+  id          String   @id @default(cuid())
+  nama        String   // Nama cabang olahraga
+  nomorKelas  String   // Nomor/kelas
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  caborKabupatens CaborKabupaten[]
+  atlets          Atlet[]
+  jadwals         JadwalPertandingan[]
+  officials       Official[]
+}
+
+// CaborKabupaten Model - Kabupaten participation in Cabor
+model CaborKabupaten {
+  id        String   @id @default(cuid())
+  userId    String
+  caborId   String
+  putra     Boolean  @default(false)
+  putri     Boolean  @default(false)
+  verified  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cabor Cabor @relation(fields: [caborId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, caborId])
+}
+
+// Atlet Model - Athlete data
+model Atlet {
+  id           String   @id @default(cuid())
+  userId       String
+  caborId      String
+  namaLengkap  String
+  tempatLahir  String
+  tanggalLahir String
+  pendidikan   String
+  jenisKelamin String   // "L" or "P"
+  
+  // File paths for uploads
+  fotoUrl      String?
+  ktpUrl       String?
+  kkUrl        String?
+  aktaUrl      String?
+  suratMutasiUrl String?
+  
+  verified     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cabor  Cabor   @relation(fields: [caborId], references: [id], onDelete: Cascade)
+  files  AtletFile[]
+}
+
+// AtletFile Model - Individual files for athletes (for Data Upload Atlet)
+model AtletFile {
+  id          String   @id @default(cuid())
+  atletId     String
+  fileName    String
+  fileType    String   // "foto", "ktp", "kk", "akta", "surat_mutasi"
+  filePath    String   // Actual file path
+  fileSize    Int?
+  driveFileId String?  // Google Drive file ID
+  webViewLink String?  // Google Drive web view link
+  createdAt   DateTime @default(now())
+
+  atlet Atlet @relation(fields: [atletId], references: [id], onDelete: Cascade)
+}
+
+// JadwalPertandingan Model - Match schedule
+model JadwalPertandingan {
+  id          String   @id @default(cuid())
+  caborId     String
+  nomor       String   // Nomor/kelas pertandingan
+  tanggal     String
+  waktu       String
+  lokasi      String
+  pertandingan String  // Deskripsi pertandingan
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cabor Cabor @relation(fields: [caborId], references: [id], onDelete: Cascade)
+  hasil  HasilPertandingan[]
+}
+
+// HasilPertandingan Model - Match results with medal winners
+model HasilPertandingan {
+  id              String   @id @default(cuid())
+  jadwalId        String   @unique
+  kabupaten1      String?  // Kabupaten/kota peserta 1
+  kabupaten2      String?  // Kabupaten/kota peserta 2
+  skor1           String?  // Skor peserta 1
+  skor2           String?  // Skor peserta 2
+  juara1Kabupaten String?  // Juara 1 (Emas) - Kabupaten/Kota
+  juara2Kabupaten String?  // Juara 2 (Perak) - Kabupaten/Kota
+  juara3Kabupaten String?  // Juara 3 (Perunggu) - Kabupaten/Kota
+  catatan         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  jadwal JadwalPertandingan @relation(fields: [jadwalId], references: [id], onDelete: Cascade)
+}
+
+// PerolehanMedali Model - Medal standings per kabupaten/cabor
+model PerolehanMedali {
+  id        String   @id @default(cuid())
+  kabupaten String
+  caborId   String?
+  nomorKelas String?
+  emas      Int      @default(0)
+  perak     Int      @default(0)
+  perunggu  Int      @default(0)
+  total     Int      @default(0)
+  isManual  Boolean  @default(false) // If true, manually edited by admin
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([kabupaten, caborId, nomorKelas])
+}
+
+// Dokumentasi Model - Photos and videos for landing page
+model Dokumentasi {
+  id          String   @id @default(cuid())
+  judul       String
+  deskripsi   String?
+  fileType    String   // "foto" or "video"
+  filePath    String
+  urutan      Int      @default(0) // Order for display
+  aktif       Boolean  @default(true) // Active/inactive
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Laporan Model - Generated reports
+model Laporan {
+  id          String   @id @default(cuid())
+  namaLaporan String
+  jenis       String   // "cabor", "atlet", "medali", "jadwal", "hasil", "lengkap"
+  filePath    String?
+  fileFormat  String   // "pdf", "xlsx", "csv"
+  generatedBy String?  // Admin who generated
+  createdAt   DateTime @default(now())
+}
+
+// Official Model - Data official kontingen kabupaten/kota
+model Official {
+  id          String   @id @default(cuid())
+  userId      String
+  status      String   // "pimpinan_kontingen", "staf_kontingen", "manager", "pelatih", "asisten_pelatih", "pendamping_wanita", "fisioterapi", "tim_medis"
+  namaLengkap String
+  fotoPath    String?  // Upload foto
+  fotoDriveId String?  // Google Drive file ID for foto
+  piagamPath  String?  // Upload piagam (khusus pelatih)
+  piagamDriveId String? // Google Drive file ID for piagam
+  caborId     String?  // Cabor (khusus pelatih dan asisten pelatih)
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cabor  Cabor? @relation(fields: [caborId], references: [id], onDelete: SetNull)
+}
+
+// Pembayaran Model - Data pembayaran kontingen kabupaten/kota
+model Pembayaran {
+  id             String   @id @default(cuid())
+  userId         String
+  namaBendahara  String
+  buktiPath      String   // Upload bukti pembayaran
+  buktiDriveId   String?  // Google Drive file ID for bukti
+  verified       Boolean  @default(false)
+  catatan        String?  // Catatan dari admin
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
